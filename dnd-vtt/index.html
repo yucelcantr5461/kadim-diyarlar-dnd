@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>D&D VTT — Yapay Zeka Dungeon Master</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; background-color: #0b0d12; color: #e2e8f0; }
+    .font-fantasy { font-family: 'Cinzel', serif; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #11141d; }
+    ::-webkit-scrollbar-thumb { background: #333a4d; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #d97706; }
+    .glass-panel { background: rgba(18, 22, 33, 0.88); backdrop-filter: blur(12px); border: 1px solid rgba(217, 119, 6, 0.22); }
+    @keyframes pulseGlow { 0%, 100% { box-shadow: 0 0 12px rgba(217, 119, 6, 0.25); } 50% { box-shadow: 0 0 22px rgba(217, 119, 6, 0.55); } }
+    .glow-amber { animation: pulseGlow 3s infinite; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-amber-600 selection:text-white">
+
+  <div id="lobby-screen" class="min-h-screen flex items-center justify-center p-4 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-amber-950/30 via-[#0b0d12] to-[#07080b]">
+    <div class="max-w-4xl w-full glass-panel rounded-2xl p-6 md:p-8 shadow-2xl">
+      <div class="text-center mb-8">
+        <div class="inline-block px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs font-semibold tracking-widest uppercase mb-2">Tableforge Tarzı Çok Oyunculu VTT</div>
+        <h1 class="font-fantasy text-3xl md:text-5xl font-bold text-amber-500 tracking-wide">KADİM DİYARLAR</h1>
+        <p class="text-slate-400 text-sm mt-2">Arkadaşlarınla aynı masaya otur, zarını at ve Yapay Zeka Dungeon Master ile kendi destanını yaz.</p>
+      </div>
+
+      <div class="grid md:grid-cols-2 gap-8">
+        <div class="space-y-4 bg-slate-900/60 p-5 rounded-xl border border-slate-800">
+          <h2 class="font-fantasy text-lg text-amber-400 border-b border-slate-800 pb-2">1. Karakterini Hazırla</h2>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Karakter Adı</label>
+            <input id="char-name" type="text" placeholder="Örn: Thorin Meşekalkan" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:border-amber-500 focus:outline-none" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Irk</label>
+              <select id="char-race" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:border-amber-500 focus:outline-none">
+                <option>İnsan</option><option>Elf</option><option>Cüce</option><option>Buçukluk</option>
+                <option>Ejderdoğan</option><option>Tiefling</option><option>Yarı-Ork</option><option>Gnom</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Sınıf</label>
+              <select id="char-class" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:border-amber-500 focus:outline-none">
+                <option>Savaşçı (Fighter)</option><option>Büyücü (Wizard)</option><option>Düzenbaz (Rogue)</option>
+                <option>Ruhban (Cleric)</option><option>Barbar (Barbarian)</option><option>Ozan (Bard)</option>
+                <option>Korucu (Ranger)</option><option>Paladin</option><option>Warlock</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Kısa Geçmiş &amp; Özellik (İsteğe bağlı)</label>
+            <input id="char-bio" type="text" placeholder="Örn: Eski bir paralı asker, ejderhalardan nefret eder." class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:border-amber-500 focus:outline-none" />
+          </div>
+        </div>
+
+        <div class="space-y-4 bg-slate-900/60 p-5 rounded-xl border border-slate-800 flex flex-col justify-between">
+          <div>
+            <h2 class="font-fantasy text-lg text-amber-400 border-b border-slate-800 pb-2 mb-4">2. Masaya Otur</h2>
+            
+            <div class="space-y-3 mb-5">
+              <label class="block text-xs font-semibold text-amber-300 uppercase tracking-wider">Yeni Macera Başlat (Oda Kur)</label>
+              <select id="scenario-select" onchange="toggleCustomScenario()" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:border-amber-500 focus:outline-none">
+                <option value="phandelver">1. Phandelver'ın Kayıp Madeni (Klasik Fantastik)</option>
+                <option value="strahd">2. Barovia'nın Laneti: Kont Strahd (Karanlık Gotik)</option>
+                <option value="tiamat">3. Ejderha Kraliçesi'nin Hazinesi (Epik Ejderha)</option>
+                <option value="icewind">4. Ayazbakire'nin Gazabı (Buzulvadisi Hayatta Kalma)</option>
+                <option value="avernus">5. Avernus'a İniş (Cehennem &amp; Yüksek Aksiyon)</option>
+                <option value="waterdeep">6. Waterdeep: Ejderha Soygunu (Şehir Entrikası)</option>
+                <option value="custom">Kendi Özel Dünyanı Yarat</option>
+              </select>
+              <textarea id="custom-scenario-text" rows="2" placeholder="Kendi dünyanı kısaca anlat..." class="hidden w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs focus:border-amber-500 focus:outline-none"></textarea>
+              
+              <div>
+                <input id="gemini-api-key" type="password" placeholder="Google AI Studio API Key (Sadece oda kurucu girer)" class="w-full bg-slate-950 border border-amber-600/40 rounded-lg px-3 py-2 text-xs focus:border-amber-500 focus:outline-none" />
+                <p class="text-[11px] text-slate-500 mt-1">Anahtar odada saklanır, arkadaşlarının girmesine gerek kalmaz.</p>
+              </div>
+              <button onclick="createRoom()" class="w-full bg-amber-600 hover:bg-amber-500 text-slate-950 font-bold py-2.5 rounded-lg text-sm transition shadow-lg">Yeni Masa Kur &amp; Başla</button>
+            </div>
+
+            <div class="relative flex py-2 items-center">
+              <div class="flex-grow border-t border-slate-800"></div>
+              <span class="flex-shrink mx-3 text-slate-500 text-xs">VEYA</span>
+              <div class="flex-grow border-t border-slate-800"></div>
+            </div>
+
+            <div class="space-y-2 mt-2">
+              <label class="block text-xs font-semibold text-slate-300 uppercase tracking-wider">Arkadaşının Masasına Katıl</label>
+              <div class="flex gap-2">
+                <input id="join-room-code" type="text" maxlength="6" placeholder="Oda Kodu (Örn: A7X9K2)" class="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm uppercase tracking-widest focus:border-amber-500 focus:outline-none" />
+                <button onclick="joinRoom()" class="bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-semibold px-5 py-2 rounded-lg text-sm transition">Katıl</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="game-screen" class="hidden h-screen flex flex-col overflow-hidden">
+    <header class="h-14 bg-[#0f131c] border-b border-slate-800/80 px-4 flex items-center justify-between shrink-0">
+      <div class="flex items-center gap-3">
+        <span class="font-fantasy text-amber-500 font-bold text-lg tracking-wider">KADİM DİYARLAR</span>
+        <span class="text-slate-600">|</span>
+        <span id="room-scenario-title" class="text-xs md:text-sm text-slate-300 font-medium truncate max-w-[200px] md:max-w-xs">Senaryo</span>
+        <button onclick="copyRoomCode()" class="flex items-center gap-1.5 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-400 px-2.5 py-1 rounded text-xs font-mono transition" title="Kodu Kopyala">
+          <span>ODA: <strong id="display-room-code">------</strong></span>
+          <span>Kopyala</span>
+        </button>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <select id="ambience-select" onchange="changeAmbience()" class="bg-slate-900 border border-slate-700 text-xs rounded-lg px-2.5 py-1.5 text-slate-300 focus:outline-none focus:border-amber-500">
+          <option value="none">Ortam Sesi: Kapalı</option>
+          <option value="tavern">Taverna Ateşi &amp; Mırıltı</option>
+          <option value="dungeon">Karanlık Zindan Rüzgarı</option>
+          <option value="forest">Gece Ormanı &amp; Cırcır</option>
+          <option value="battle">Savaş Gerilimi (Bas)</option>
+        </select>
+        <button onclick="toggleMute()" id="sfx-btn" class="bg-slate-900 border border-slate-700 hover:border-amber-500 text-xs px-2.5 py-1.5 rounded-lg text-slate-300" title="Zar Efekt Sesi">SFX Açık</button>
+      </div>
+    </header>
+
+    <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 overflow-hidden">
+      <aside class="hidden lg:flex lg:col-span-3 bg-[#0d1018] border-r border-slate-800/80 flex-col justify-between overflow-y-auto p-3 space-y-4">
+        <div>
+          <div class="relative rounded-xl overflow-hidden border border-slate-700/80 aspect-video bg-slate-950 shadow-lg group">
+            <img id="scene-image" src="https://image.pollinations.ai/prompt/medieval%20fantasy%20tavern%20fireplace%20candles%20dnd%20art%20style?width=800&height=450&nologo=true" alt="Sahne" class="w-full h-full object-cover transition duration-700" />
+            <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent flex items-end p-2.5">
+              <span id="scene-caption" class="text-[11px] text-amber-300/90 font-medium">Mevcut Sahne</span>
+            </div>
+          </div>
+
+          <div class="mt-4">
+            <h3 class="font-fantasy text-xs text-amber-400 uppercase tracking-wider mb-2 flex items-center justify-between">
+              <span>Maceracı Grubu</span>
+              <span id="player-count" class="text-slate-500">1 Oyuncu</span>
+            </h3>
+            <div id="party-list" class="space-y-2"></div>
+          </div>
+        </div>
+
+        <div class="bg-slate-900/60 p-3 rounded-xl border border-slate-800 space-y-2">
+          <p class="text-[11px] text-slate-400 font-semibold uppercase">Hızlı Aksiyonlar</p>
+          <div class="grid grid-cols-2 gap-1.5 text-xs">
+            <button onclick="quickAction('Etrafı dikkatlice inceliyorum (Algı / Perception).')" class="bg-slate-800 hover:bg-slate-700 py-1.5 px-2 rounded text-left truncate">Etrafı İncele</button>
+            <button onclick="quickAction('Silahımı çekip savunma pozisyonu alıyorum.')" class="bg-slate-800 hover:bg-slate-700 py-1.5 px-2 rounded text-left truncate">Savunmaya Geç</button>
+            <button onclick="quickAction('Kısa dinlenme (Short Rest) yapmak istiyorum.')" class="bg-slate-800 hover:bg-slate-700 py-1.5 px-2 rounded text-left truncate">Kısa Dinlenme</button>
+            <button onclick="askDMToContinue()" class="bg-amber-600/20 hover:bg-amber-600/30 text-amber-400 border border-amber-500/30 py-1.5 px-2 rounded text-left truncate">DM Turu İlerlet</button>
+          </div>
+        </div>
+      </aside>
+
+      <section class="col-span-1 lg:col-span-6 flex flex-col bg-[#0b0d12] h-full overflow-hidden">
+        <div class="lg:hidden h-28 relative shrink-0 border-b border-slate-800">
+          <img id="scene-image-mobile" src="https://image.pollinations.ai/prompt/medieval%20fantasy%20tavern%20fireplace%20candles%20dnd%20art%20style?width=800&height=450&nologo=true" class="w-full h-full object-cover opacity-60" />
+          <div class="absolute inset-0 bg-gradient-to-t from-[#0b0d12] to-transparent flex items-end p-2">
+            <span id="scene-caption-mobile" class="text-xs text-amber-400 font-semibold">Mevcut Sahne</span>
+          </div>
+        </div>
+
+        <div id="chat-feed" class="flex-1 overflow-y-auto p-4 space-y-4"></div>
+
+        <div id="dm-typing" class="hidden px-4 py-1.5 text-xs text-amber-400/90 italic flex items-center gap-2 bg-amber-950/20 border-t border-amber-500/10">
+          Dungeon Master kader zarlarını atıyor ve sahneyi yazıyor...
+        </div>
+
+        <form onsubmit="sendPlayerMessage(event)" class="p-3 bg-[#0f131c] border-t border-slate-800 flex gap-2 shrink-0">
+          <input id="player-input" type="text" autocomplete="off" placeholder="Ne yapıyorsun? (Örn: Kapıyı dinliyorum ve maymuncukla açmayı deniyorum...)" class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-sm focus:border-amber-500 focus:outline-none" />
+          <button type="submit" class="bg-amber-600 hover:bg-amber-500 text-slate-950 font-bold px-5 py-2.5 rounded-xl text-sm transition shrink-0">Gönder</button>
+        </form>
+      </section>
+
+      <aside class="hidden lg:flex lg:col-span-3 bg-[#0d1018] border-l border-slate-800/80 flex-col justify-between overflow-y-auto p-3 space-y-4">
+        <div class="bg-slate-900/70 p-3.5 rounded-xl border border-amber-500/20">
+          <div class="flex items-center justify-between mb-2.5">
+            <h3 class="font-fantasy text-xs text-amber-400 uppercase tracking-wider">Zar Kulesi</h3>
+            <div class="flex items-center gap-1 text-xs">
+              <span class="text-slate-400">Bonus:</span>
+              <input id="dice-mod" type="number" value="0" class="w-12 bg-slate-950 border border-slate-700 rounded px-1.5 py-0.5 text-center text-amber-400 font-bold" />
+            </div>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <button onclick="rollDice(4)" class="bg-slate-800 hover:bg-amber-600 hover:text-slate-950 font-bold py-2 rounded-lg text-xs transition border border-slate-700">d4</button>
+            <button onclick="rollDice(6)" class="bg-slate-800 hover:bg-amber-600 hover:text-slate-950 font-bold py-2 rounded-lg text-xs transition border border-slate-700">d6</button>
+            <button onclick="rollDice(8)" class="bg-slate-800 hover:bg-amber-600 hover:text-slate-950 font-bold py-2 rounded-lg text-xs transition border border-slate-700">d8</button>
+            <button onclick="rollDice(10)" class="bg-slate-800 hover:bg-amber-600 hover:text-slate-950 font-bold py-2 rounded-lg text-xs transition border border-slate-700">d10</button>
+            <button onclick="rollDice(12)" class="bg-slate-800 hover:bg-amber-600 hover:text-slate-950 font-bold py-2 rounded-lg text-xs transition border border-slate-700">d12</button>
+            <button onclick="rollDice(20)" class="bg-amber-600/20 hover:bg-amber-500 text-amber-400 hover:text-slate-950 font-bold py-2 rounded-lg text-xs transition border border-amber-500/50 glow-amber">d20</button>
+          </div>
+        </div>
+
+        <div class="bg-slate-900/70 p-3.5 rounded-xl border border-slate-800 flex-1 flex flex-col justify-between space-y-3">
+          <div>
+            <div class="border-b border-slate-800 pb-2 mb-3">
+              <h3 id="sheet-name" class="font-fantasy text-base text-amber-400 font-bold">Karakter</h3>
+              <p id="sheet-sub" class="text-xs text-slate-400">Irk • Sınıf • Seviye 1</p>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 text-center mb-3">
+              <div class="bg-slate-950 p-2 rounded-lg border border-red-900/40">
+                <span class="block text-[10px] text-red-400 uppercase">Can (HP)</span>
+                <div class="flex items-center justify-center gap-1 mt-1">
+                  <button onclick="updateStat('hp', -1)" class="text-xs bg-slate-800 px-1.5 rounded hover:bg-red-900">-</button>
+                  <span id="sheet-hp" class="font-bold text-sm text-white">14</span>
+                  <button onclick="updateStat('hp', 1)" class="text-xs bg-slate-800 px-1.5 rounded hover:bg-emerald-900">+</button>
+                </div>
+              </div>
+              <div class="bg-slate-950 p-2 rounded-lg border border-slate-800">
+                <span class="block text-[10px] text-sky-400 uppercase">Zırh (AC)</span>
+                <span id="sheet-ac" class="font-bold text-sm text-white block mt-1">14</span>
+              </div>
+              <div class="bg-slate-950 p-2 rounded-lg border border-amber-900/40">
+                <span class="block text-[10px] text-amber-400 uppercase">Altın (GP)</span>
+                <div class="flex items-center justify-center gap-1 mt-1">
+                  <button onclick="updateStat('gold', -1)" class="text-xs bg-slate-800 px-1.5 rounded">-</button>
+                  <span id="sheet-gold" class="font-bold text-sm text-amber-300">15</span>
+                  <button onclick="updateStat('gold', 1)" class="text-xs bg-slate-800 px-1.5 rounded">+</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-1.5 text-center mb-3" id="stats-grid"></div>
+
+            <div>
+              <label class="block text-[11px] text-slate-400 uppercase mb-1">Çanta &amp; Ekipmanlar</label>
+              <textarea id="sheet-inventory" onblur="saveInventory()" rows="4" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-xs text-slate-300 focus:border-amber-500 focus:outline-none" placeholder="Uzun kılıç, deri zırh, meşale, iyileşme iksiri..."></textarea>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getFirestore, doc, setDoc, getDoc, updateDoc, onSnapshot, collection, addDoc, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCkisPQrlcC_ZGiX0F5tqmL521YW-r-99E",
+      authDomain: "bizim-dnd.firebaseapp.com",
+      projectId: "bizim-dnd",
+      storageBucket: "bizim-dnd.firebasestorage.app",
+      messagingSenderId: "776850740903",
+      appId: "1:776850740903:web:4ed0438a07349abb112d82",
+      measurementId: "G-TC5KZC0HSF"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    const SCENARIOS = {
+      phandelver: {
+        title: "Phandelver'ın Kayıp Madeni",
+        prompt: "Unutulmuş Diyarlar'da Kılıç Sahili'ndeyiz. Cüce Gundren Rockseeker, oyuncuları Neverwinter'dan Phandalin kasabasına erzak arabası götürmeleri için tuttu. Triboar Yolu'nda ilerlerken yolun ortasında oklarla vurulmuş iki ölü at ve pusuya yatmış goblinler var.",
+        imagePrompt: "fantasy forest road ambush dead horses goblin woods dnd art"
+      },
+      strahd: {
+        title: "Barovia'nın Laneti: Kont Strahd",
+        prompt: "Boğucu, soğuk bir sis oyuncuları yuttu ve kendilerini Svalich Ormanı'nın ortasında, lanetli Barovia vadisinde buldular. Uzakta sarp kayalıkların tepesinde Ravenloft Şatosu'nun karanlık kuleleri yükseliyor. Sislerin arasından kurt ulumaları duyuluyor.",
+        imagePrompt: "gothic horror castle on cliff dark misty forest ravenloft dnd art"
+      },
+      tiamat: {
+        title: "Ejderha Kraliçesi'nin Hazinesi",
+        prompt: "Greenest kasabasına yaklaşırken gece gökyüzü alevlerle aydınlanıyor. Devasa mavi bir ejderha kasabanın üzerinde süzülüp yıldırım kusarken, Ejderha Tarikatı üyeleri sokakları yağmalıyor. Kasaba halkı kaleye sığınmaya çalışıyor.",
+        imagePrompt: "giant blue dragon attacking medieval town at night lightning fire dnd art"
+      },
+      icewind: {
+        title: "Ayazbakire'nin Gazabı",
+        prompt: "Buzulvadisi'nde (Icewind Dale) güneş iki yıldır doğmadı. Bryn Shander kasabasının karla kaplı tavernasında şömine başında ısınırken, kapı savrularak açılıyor ve donmak üzere olan bir avcı buzların altından uyanan kadim bir kabustan bahsediyor.",
+        imagePrompt: "snowy fantasy tavern blizzard icewind dale aurora borealis dnd art"
+      },
+      avernus: {
+        title: "Avernus'a İniş",
+        prompt: "Kutsal Elturel şehri gökyüzünden koparılarak cehennemin ilk katmanı Avernus'a çekildi. Oyuncular kan kırmızısı gökyüzünün altında, alev nehirlerinin kıyısında cehennem motorlarının gürültüsü ve iblis lejyonlarının gölgesinde hayatta kalmaya çalışıyor.",
+        imagePrompt: "hellscape red sky lava river infernal war machines avernus dnd art"
+      },
+      waterdeep: {
+        title: "Waterdeep: Ejderha Soygunu",
+        prompt: "Görkemli Waterdeep şehrinin ünlü Esneyen Portal (Yawning Portal) hanındasınız. Hanın ortasındaki derin kuyunun etrafında kadehler kalkarken, gizemli bir soylu masanıza yaklaşıp yarım milyon altın ejderhalık gizli bir hazine avı teklif ediyor.",
+        imagePrompt: "bustling medieval fantasy tavern with giant stone well in center waterdeep dnd art"
+      }
+    };
+
+    let currentRoom = null;
+    let currentPlayerId = localStorage.getItem("dnd_player_id") || ("p_" + Math.random().toString(36).substring(2, 9));
+    localStorage.setItem("dnd_player_id", currentPlayerId);
+    let roomData = null;
+    let myChar = null;
+    let chatHistory = [];
+    let sfxEnabled = true;
+
+    window.toggleCustomScenario = () => {
+      const val = document.getElementById("scenario-select").value;
+      document.getElementById("custom-scenario-text").classList.toggle("hidden", val !== "custom");
+    };
+
+    function getCharacterForm() {
+      const name = document.getElementById("char-name").value.trim() || "İsimsiz Maceracı";
+      const race = document.getElementById("char-race").value;
+      const cls = document.getElementById("char-class").value;
+      const bio = document.getElementById("char-bio").value.trim() || "Maceraya hazır bir kahraman.";
+      return {
+        id: currentPlayerId,
+        name, race, cls, bio,
+        hp: 14, maxHp: 14, ac: 14, gold: 15,
+        stats: { STR: 14, DEX: 14, CON: 13, INT: 12, WIS: 12, CHA: 10 },
+        inventory: "Maceracı çantası, meşale (3), erzak (5 gün), başlangıç silahı, 1 adet iyileşme iksiri (2d4+2)"
+      };
+    }
+
+    window.createRoom = async () => {
+      const apiKey = document.getElementById("gemini-api-key").value.trim();
+      if (!apiKey) {
+        alert("Oda kurucu olarak Google AI Studio'dan aldığın ücretsiz API anahtarını girmelisin!");
+        return;
+      }
+      const scenKey = document.getElementById("scenario-select").value;
+      let scenarioTitle = "";
+      let scenarioIntro = "";
+      let imgPrompt = "epic fantasy adventure landscape dnd art";
+
+      if (scenKey === "custom") {
+        scenarioTitle = "Özel D&D Evreni";
+        scenarioIntro = document.getElementById("custom-scenario-text").value.trim() || "Kadim bir krallıkta sisli bir sabah maceracılar bir araya gelir.";
+      } else {
+        scenarioTitle = SCENARIOS[scenKey].title;
+        scenarioIntro = SCENARIOS[scenKey].prompt;
+        imgPrompt = SCENARIOS[scenKey].imagePrompt;
+      }
+
+      const code = Math.random().toString(36).substring(2, 8).toUpperCase();
+      myChar = getCharacterForm();
+
+      const roomRef = doc(db, "rooms", code);
+      await setDoc(roomRef, {
+        code,
+        apiKey,
+        scenarioTitle,
+        sceneImagePrompt: imgPrompt,
+        players: { [currentPlayerId]: myChar },
+        createdAt: serverTimestamp()
+      });
+
+      await addDoc(collection(db, "rooms", code, "messages"), {
+        sender: "Dungeon Master",
+        role: "dm",
+        text: `**${scenarioTitle}** macerasına hoş geldiniz!\n\n${scenarioIntro}\n\n*${myChar.name} (${myChar.race} ${myChar.cls})* sahnede yerini aldı. Ne yapıyorsunuz?`,
+        timestamp: serverTimestamp()
+      });
+
+      enterGame(code);
+    };
+
+    window.joinRoom = async () => {
+      const code = document.getElementById("join-room-code").value.trim().toUpperCase();
+      if (!code) return alert("Lütfen oda kodunu gir.");
+      const roomRef = doc(db, "rooms", code);
+      const snap = await getDoc(roomRef);
+      if (!snap.exists()) return alert("Bu kodla bir oda bulunamadı!");
+
+      myChar = getCharacterForm();
+      await updateDoc(roomRef, {
+        [`players.${currentPlayerId}`]: myChar
+      });
+
+      await addDoc(collection(db, "rooms", code, "messages"), {
+        sender: "Sistem",
+        role: "system",
+        text: `**${myChar.name}** (${myChar.race} ${myChar.cls}) maceracı grubuna katıldı!`,
+        timestamp: serverTimestamp()
+      });
+
+      enterGame(code);
+    };
+
+    function enterGame(code) {
+      currentRoom = code;
+      document.getElementById("lobby-screen").classList.add("hidden");
+      document.getElementById("game-screen").classList.remove("hidden");
+      document.getElementById("display-room-code").innerText = code;
+
+      onSnapshot(doc(db, "rooms", code), (docSnap) => {
+        if (!docSnap.exists()) return;
+        roomData = docSnap.data();
+        document.getElementById("room-scenario-title").innerText = roomData.scenarioTitle;
+        
+        if (roomData.sceneImagePrompt) {
+          const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(roomData.sceneImagePrompt + ", dark fantasy dnd concept art, highly detailed")}?width=800&height=450&nologo=true`;
+          document.getElementById("scene-image").src = url;
+          document.getElementById("scene-image-mobile").src = url;
+          document.getElementById("scene-caption").innerText = roomData.scenarioTitle;
+          document.getElementById("scene-caption-mobile").innerText = roomData.scenarioTitle;
+        }
+
+        renderParty(roomData.players || {});
+        if (roomData.players && roomData.players[currentPlayerId]) {
+          myChar = roomData.players[currentPlayerId];
+          renderMySheet();
+        }
+      });
+
+      const q = query(collection(db, "rooms", code, "messages"), orderBy("timestamp", "asc"));
+      onSnapshot(q, (snapshot) => {
+        const feed = document.getElementById("chat-feed");
+        feed.innerHTML = "";
+        chatHistory = [];
+        snapshot.forEach((doc) => {
+          const m = doc.data();
+          chatHistory.push(m);
+          appendMessageUI(m);
+        });
+        feed.scrollTop = feed.scrollHeight;
+      });
+    }
+
+    function renderParty(players) {
+      const list = document.getElementById("party-list");
+      const arr = Object.values(players);
+      document.getElementById("player-count").innerText = `${arr.length} Oyuncu`;
+      list.innerHTML = arr.map(p => `
+        <div class="bg-slate-900/90 border ${p.id === currentPlayerId ? 'border-amber-500/50' : 'border-slate-800'} p-2.5 rounded-lg flex items-center justify-between">
+          <div>
+            <div class="text-xs font-bold text-slate-200">${p.name} ${p.id === currentPlayerId ? '(Sen)' : ''}</div>
+            <div class="text-[11px] text-slate-400">${p.race} • ${p.cls}</div>
+          </div>
+          <div class="text-right">
+            <span class="text-xs font-bold text-red-400">HP ${p.hp}</span>
+            <span class="text-[11px] text-sky-400 block">AC ${p.ac}</span>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function renderMySheet() {
+      if (!myChar) return;
+      document.getElementById("sheet-name").innerText = myChar.name;
+      document.getElementById("sheet-sub").innerText = `${myChar.race} • ${myChar.cls}`;
+      document.getElementById("sheet-hp").innerText = myChar.hp;
+      document.getElementById("sheet-ac").innerText = myChar.ac;
+      document.getElementById("sheet-gold").innerText = myChar.gold;
+      document.getElementById("sheet-inventory").value = myChar.inventory || "";
+
+      const statsGrid = document.getElementById("stats-grid");
+      statsGrid.innerHTML = Object.entries(myChar.stats).map(([k, v]) => {
+        const mod = Math.floor((v - 10) / 2);
+        const modStr = mod >= 0 ? `+${mod}` : `${mod}`;
+        return `
+          <div class="bg-slate-950 border border-slate-800 rounded-lg p-1.5">
+            <span class="block text-[10px] text-slate-500 font-bold">${k}</span>
+            <span class="text-sm font-bold text-slate-200">${v}</span>
+            <span class="block text-[10px] text-amber-400 font-semibold">(${modStr})</span>
+          </div>
+        `;
+      }).join("");
+    }
+
+    window.updateStat = async (field, delta) => {
+      if (!myChar || !currentRoom) return;
+      const newVal = Math.max(0, (myChar[field] || 0) + delta);
+      await updateDoc(doc(db, "rooms", currentRoom), {
+        [`players.${currentPlayerId}.${field}`]: newVal
+      });
+    };
+
+    window.saveInventory = async () => {
+      if (!myChar || !currentRoom) return;
+      const val = document.getElementById("sheet-inventory").value;
+      await updateDoc(doc(db, "rooms", currentRoom), {
+        [`players.${currentPlayerId}.inventory`]: val
+      });
+    };
+
+    function formatMarkdown(text) {
+      return text
+        .replace(/\*\*(.*?)\*\*/g, '<strong class="text-amber-300 font-semibold">$1</strong>')
+        .replace(/\*(.*?)\*/g, '<em class="text-slate-300 italic">$1</em>')
+        .replace(/\n/g, '<br>');
+    }
+
+    function appendMessageUI(m) {
+      const feed = document.getElementById("chat-feed");
+      const div = document.createElement("div");
+      if (m.role === "dm") {
+        div.className = "bg-gradient-to-br from-slate-900 to-[#131722] border border-amber-500/30 rounded-2xl p-4 shadow-lg";
+        div.innerHTML = `
+          <div class="flex items-center gap-2 mb-1.5">
+            <span class="font-fantasy text-xs font-bold text-amber-400 tracking-wider uppercase">Dungeon Master</span>
+          </div>
+          <div class="text-sm text-slate-200 leading-relaxed">${formatMarkdown(m.text)}</div>
+        `;
+      } else if (m.role === "dice") {
+        div.className = "bg-amber-950/20 border border-amber-500/40 rounded-xl px-4 py-2.5 text-center text-xs text-amber-300 font-medium";
+        div.innerHTML = formatMarkdown(m.text);
+      } else if (m.role === "system") {
+        div.className = "text-center text-xs text-slate-500 py-1";
+        div.innerHTML = formatMarkdown(m.text);
+      } else {
+        const isMe = m.senderId === currentPlayerId;
+        div.className = `flex flex-col ${isMe ? 'items-end' : 'items-start'}`;
+        div.innerHTML = `
+          <span class="text-[11px] text-slate-400 mb-1 px-1">${m.sender}</span>
+          <div class="${isMe ? 'bg-amber-600/20 border-amber-500/40 text-slate-100' : 'bg-slate-800/80 border-slate-700 text-slate-200'} border rounded-2xl px-4 py-2.5 max-w-[85%] text-sm">
+            ${formatMarkdown(m.text)}
+          </div>
+        `;
+      }
+      feed.appendChild(div);
+    }
+
+    window.rollDice = async (sides) => {
+      if (!currentRoom || !myChar) return;
+      playDiceSound();
+      const mod = parseInt(document.getElementById("dice-mod").value) || 0;
+      const raw = Math.floor(Math.random() * sides) + 1;
+      const total = raw + mod;
+      const modText = mod !== 0 ? ` (${raw} ${mod > 0 ? '+' + mod : mod})` : '';
+      const critText = (sides === 20 && raw === 20) ? " **KRİTİK BAŞARI (NAT 20)!**" : (sides === 20 && raw === 1) ? " **KRİTİK BAŞARISIZLIK (NAT 1)!**" : "";
+
+      await addDoc(collection(db, "rooms", currentRoom, "messages"), {
+        sender: myChar.name,
+        role: "dice",
+        text: `**${myChar.name}** bir **d${sides}** attı: **${total}**${modText}${critText}`,
+        timestamp: serverTimestamp()
+      });
+    };
+
+    window.quickAction = (text) => {
+      document.getElementById("player-input").value = text;
+      sendPlayerMessage(new Event("submit"));
+    };
+
+    window.sendPlayerMessage = async (e) => {
+      e.preventDefault();
+      const input = document.getElementById("player-input");
+      const text = input.value.trim();
+      if (!text || !currentRoom || !myChar) return;
+      input.value = "";
+
+      await addDoc(collection(db, "rooms", currentRoom, "messages"), {
+        sender: myChar.name,
+        senderId: currentPlayerId,
+        role: "player",
+        text,
+        timestamp: serverTimestamp()
+      });
+
+      await triggerGeminiDM();
+    };
+
+    window.askDMToContinue = async () => {
+      await triggerGeminiDM();
+    };
+
+    async function triggerGeminiDM() {
+      if (!roomData || !roomData.apiKey) return;
+      const typingEl = document.getElementById("dm-typing");
+      typingEl.classList.remove("hidden");
+
+      try {
+        const playersSummary = Object.values(roomData.players || {})
+          .map(p => `${p.name} (${p.race} ${p.cls}, HP:${p.hp}, AC:${p.ac})`).join(", ");
+
+        const recentLogs = chatHistory.slice(-14).map(m => `${m.sender}: ${m.text}`).join("\n");
+
+        const systemPrompt = `Sen usta, atmosferik ve kurallara hakim bir Türkçe D&D 5e Dungeon Master'ısın.
+Senaryo: ${roomData.scenarioTitle}.
+Masadaki Oyuncular: ${playersSummary}.
+Kurallar:
+1. Hikayeyi akıcı, betimleyici ve heyecanlı bir Türkçe ile yönet.
+2. Oyuncular riskli veya belirsiz bir eylem yaptığında D&D 5e yetenek kontrolü (örneğin: "Lütfen bir Algı / Perception için d20 at" veya "Saldırı zarı at") iste.
+3. Oyuncular az önce zar attıysa sonucuna göre sahneyi ilerlet, hasar veya ödül ver.
+4. Yanıtını 2-3 paragrafı geçmeyecek şekilde tempolu tut ve sonunda oyunculara "Ne yapıyorsunuz?" diye alan bırak.
+5. Eğer mekan belirgin şekilde değiştiyse cevabının en son satırına sadece şu formatta İngilizce kısa görsel etiketi ekle: [SCENE: dark underground cavern glowing mushrooms dnd art]`;
+
+        const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${roomData.apiKey}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{
+              parts: [{ text: `${systemPrompt}\n\n--- SON OLAYLAR ---\n${recentLogs}\n\nDungeon Master olarak yanıt ver:` }]
+            }]
+          })
+        });
+
+        const data = await response.json();
+        let dmReply = data?.candidates?.[0]?.content?.parts?.[0]?.text || "Dungeon Master derin düşüncelere daldı... (API yanıtı alınamadı, anahtarınızı kontrol edin.)";
+
+        const sceneMatch = dmReply.match(/\[SCENE:\s*(.*?)\]/i);
+        if (sceneMatch && sceneMatch[1]) {
+          dmReply = dmReply.replace(sceneMatch[0], "").trim();
+          await updateDoc(doc(db, "rooms", currentRoom), {
+            sceneImagePrompt: sceneMatch[1].trim()
+          });
+        }
+
+        await addDoc(collection(db, "rooms", currentRoom, "messages"), {
+          sender: "Dungeon Master",
+          role: "dm",
+          text: dmReply,
+          timestamp: serverTimestamp()
+        });
+      } catch (err) {
+        console.error(err);
+      } finally {
+        typingEl.classList.add("hidden");
+      }
+    }
+
+    window.copyRoomCode = () => {
+      navigator.clipboard.writeText(currentRoom);
+      alert("Oda kodu kopyalandı: " + currentRoom + "\nArkadaşlarına gönderip masaya davet edebilirsin!");
+    };
+
+    let audioCtx = null;
+    let ambientNode = null;
+
+    function initAudio() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+
+    function playDiceSound() {
+      if (!sfxEnabled) return;
+      initAudio();
+      [0, 0.06, 0.13].forEach((delay) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(220 + Math.random() * 180, audioCtx.currentTime + delay);
+        gain.gain.setValueAtTime(0.15, audioCtx.currentTime + delay);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + delay + 0.05);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(audioCtx.currentTime + delay);
+        osc.stop(audioCtx.currentTime + delay + 0.06);
+      });
+    }
+
+    window.toggleMute = () => {
+      sfxEnabled = !sfxEnabled;
+      document.getElementById("sfx-btn").innerText = sfxEnabled ? "SFX Açık" : "SFX Kapalı";
+    };
+
+    window.changeAmbience = () => {
+      const mode = document.getElementById("ambience-select").value;
+      if (ambientNode) {
+        try { ambientNode.stop(); } catch(e) {}
+        ambientNode = null;
+      }
+      if (mode === "none") return;
+      initAudio();
+
+      const bufferSize = 2 * audioCtx.sampleRate;
+      const noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+      const output = noiseBuffer.getChannelData(0);
+      let lastOut = 0.0;
+      for (let i = 0; i < bufferSize; i++) {
+        const white = Math.random() * 2 - 1;
+        output[i] = (lastOut + (0.02 * white)) / 1.02;
+        lastOut = output[i];
+        output[i] *= 0.18;
+      }
+
+      const whiteNoise = audioCtx.createBufferSource();
+      whiteNoise.buffer = noiseBuffer;
+      whiteNoise.loop = true;
+
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.value = mode === "tavern" ? 320 : mode === "dungeon" ? 140 : mode === "forest" ? 500 : 95;
+
+      const gain = audioCtx.createGain();
+      gain.gain.value = 0.25;
+
+      whiteNoise.connect(filter);
+      filter.connect(gain);
+      gain.connect(audioCtx.destination);
+      whiteNoise.start(0);
+      ambientNode = whiteNoise;
+    };
+  </script>
+</body>
+</html>
